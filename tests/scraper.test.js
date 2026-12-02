@@ -56,4 +56,12 @@ describe("Scraper", () => {
     const data = await new Scraper({ url: "https://x", processData: (d) => d }).run();
     expect(data).toBe("plain body");
   });
+
+  test("does not retry on 4xx permanent errors", async () => {
+    global.fetch = jest.fn(async () => ({ ok: false, status: 404, statusText: "Not Found", headers: { get: () => "" } }));
+    await expect(
+      new Scraper({ url: "https://x", processData: (d) => d, retries: 3, timeout: 100 }).run()
+    ).rejects.toThrow(/failed after 1 attempt: HTTP 404/);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
 });

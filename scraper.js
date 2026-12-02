@@ -30,10 +30,17 @@ class Scraper {
 
   async run() {
     let lastErr;
+    let attempts = 0;
     for (let attempt = 1; attempt <= this.retries; attempt++) {
+      attempts = attempt;
       try {
         const res = await this._fetch();
-        if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+        if (!res.ok) {
+          const err = new Error(`HTTP ${res.status} ${res.statusText}`);
+          // 4xx errors are the client's fault and won't change on retry.
+          if (res.status >= 400 && res.status < 500) err.permanent = true;
+          throw err;
+        }
         const type = res.headers.get("content-type") || "";
         let data;
         if (type.includes("application/json")) data = await res.json();
@@ -42,13 +49,14 @@ class Scraper {
         return this.processData(data);
       } catch (err) {
         lastErr = err;
+        if (err.permanent) break;
         if (attempt < this.retries) {
           const backoff = 300 * 2 ** (attempt - 1); // 300ms, 600ms, ...
           await new Promise((r) => setTimeout(r, backoff));
         }
       }
     }
-    throw new Error(`Scrape failed after ${this.retries} attempts: ${lastErr.message}`);
+    throw new Error(`Scrape failed after ${attempts} attempt${attempts === 1 ? "" : "s"}: ${lastErr.message}`);
   }
 }
 
