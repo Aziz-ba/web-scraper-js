@@ -64,4 +64,16 @@ describe("Scraper", () => {
     ).rejects.toThrow(/failed after 1 attempt: HTTP 404/);
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
+
+  test("does not retry when processData itself throws", async () => {
+    global.fetch = mockFetch('{"a":1}', { type: "application/json" });
+    const processData = jest.fn(() => {
+      throw new Error("bad callback");
+    });
+    await expect(
+      new Scraper({ url: "https://x", processData, retries: 3, timeout: 100 }).run()
+    ).rejects.toThrow("bad callback");
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(processData).toHaveBeenCalledTimes(1);
+  });
 });

@@ -31,6 +31,7 @@ class Scraper {
   async run() {
     let lastErr;
     let attempts = 0;
+    let data;
     for (let attempt = 1; attempt <= this.retries; attempt++) {
       attempts = attempt;
       try {
@@ -42,11 +43,11 @@ class Scraper {
           throw err;
         }
         const type = res.headers.get("content-type") || "";
-        let data;
         if (type.includes("application/json")) data = await res.json();
         else if (type.includes("text/html")) data = new JSDOM(await res.text());
         else data = await res.text();
-        return this.processData(data);
+        lastErr = null;
+        break;
       } catch (err) {
         lastErr = err;
         if (err.permanent) break;
@@ -56,7 +57,12 @@ class Scraper {
         }
       }
     }
-    throw new Error(`Scrape failed after ${attempts} attempt${attempts === 1 ? "" : "s"}: ${lastErr.message}`);
+    if (lastErr) {
+      throw new Error(`Scrape failed after ${attempts} attempt${attempts === 1 ? "" : "s"}: ${lastErr.message}`);
+    }
+    // Run outside the retry loop: a bug in processData is the caller's fault,
+    // not a transient fetch failure, so it must not be retried or re-wrapped.
+    return this.processData(data);
   }
 }
 
