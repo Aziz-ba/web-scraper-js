@@ -14,7 +14,7 @@
   "author": "Aziz BENAYED",
   "license": "MIT",
   "dependencies": {
-    "jsdom": "^24.1.0"
+    "jsdom": "^31.3.0"
   },
   "devDependencies": {
     "jest": "^29.7.0"
